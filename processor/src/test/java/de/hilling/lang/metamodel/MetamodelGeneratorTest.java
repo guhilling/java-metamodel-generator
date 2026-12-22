@@ -1,15 +1,8 @@
 package de.hilling.lang.metamodel;
 
+import static com.google.testing.compile.CompilationSubject.assertThat;
 import static com.google.testing.compile.Compiler.javac;
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import java.io.IOException;
-import java.io.UncheckedIOException;
-import java.util.Optional;
-
-import javax.tools.Diagnostic;
 import javax.tools.JavaFileObject;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -19,6 +12,10 @@ import com.google.testing.compile.Compilation;
 import com.google.testing.compile.Compiler;
 import com.google.testing.compile.JavaFileObjects;
 
+/**
+ * Golden files: the generated source is compared as a syntax tree with the expected source next to the bean. The edge
+ * cases are in {@link EdgeCaseTableTest}.
+ */
 public class MetamodelGeneratorTest {
 
     private Compiler compiler;
@@ -32,54 +29,33 @@ public class MetamodelGeneratorTest {
     public void generateWritableBean() {
         Compilation compilation = compiler.compile(source(SimpleObject.class));
 
-        assertGeneratedSourceEquals(compilation, SimpleObject__Metamodel.class);
-        assertEquals(Compilation.Status.SUCCESS, compilation.status());
+        assertThat(compilation).succeeded();
+        assertThat(compilation).generatedSourceFile(SimpleObject__Metamodel.class.getCanonicalName())
+                               .hasSourceEquivalentTo(source(SimpleObject__Metamodel.class));
     }
 
     @Test
     public void generateReadOnlyBean() {
         Compilation compilation = compiler.compile(source(ImmutableObject.class));
 
-        assertGeneratedSourceEquals(compilation, ImmutableObject__Metamodel.class);
-        assertEquals(Compilation.Status.SUCCESS, compilation.status());
+        assertThat(compilation).succeeded();
+        assertThat(compilation).generatedSourceFile(ImmutableObject__Metamodel.class.getCanonicalName())
+                               .hasSourceEquivalentTo(source(ImmutableObject__Metamodel.class));
     }
 
     @Test
     public void failOnIllegalAnnotation() {
-        final JavaFileObject illegalSource = source(IllegallyUsedAnnotation.class);
+        JavaFileObject illegalSource = source(IllegallyUsedAnnotation.class);
         Compilation compilation = compiler.compile(illegalSource);
 
-        Diagnostic<? extends JavaFileObject> error = compilation.errors().stream()
-                                                                  .filter(diagnostic -> diagnostic.getMessage(null)
-                                                                                                  .contains(MetamodelVerifier.ERROR_MESSAGE))
-                                                                  .findFirst()
-                                                                  .orElse(null);
-        assertNotNull(error);
-        assertEquals(illegalSource.toUri(), error.getSource().toUri());
-        assertEquals(3, error.getLineNumber());
-        assertEquals(1, error.getColumnNumber());
-        assertEquals(Compilation.Status.FAILURE, compilation.status());
+        assertThat(compilation).failed();
+        assertThat(compilation).hadErrorContaining(MetamodelVerifier.ERROR_MESSAGE)
+                               .inFile(illegalSource)
+                               .onLine(3)
+                               .atColumn(1);
     }
 
     private JavaFileObject source(Class<?> clazz) {
         return JavaFileObjects.forResource(clazz.getCanonicalName().replace('.', '/') + ".java");
-    }
-
-    private void assertGeneratedSourceEquals(Compilation compilation, Class<?> expectedSourceClass) {
-        Optional<JavaFileObject> generatedSource = compilation.generatedSourceFile(expectedSourceClass.getCanonicalName());
-        assertTrue(generatedSource.isPresent(), compilation.toString());
-        assertEquals(normalize(readSource(source(expectedSourceClass))), normalize(readSource(generatedSource.orElseThrow())));
-    }
-
-    private String readSource(JavaFileObject file) {
-        try {
-            return file.getCharContent(false).toString();
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
-        }
-    }
-
-    private String normalize(String source) {
-        return source.replaceAll("\\s+", "");
     }
 }
