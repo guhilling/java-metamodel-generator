@@ -1,14 +1,15 @@
 package de.hilling.lang.metamodel;
 
 import java.io.IOException;
-import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import javax.annotation.processing.AbstractProcessor;
-import javax.annotation.processing.Messager;
 import javax.annotation.processing.RoundEnvironment;
 import javax.lang.model.SourceVersion;
 import javax.lang.model.element.AnnotationMirror;
@@ -16,6 +17,7 @@ import javax.lang.model.element.Element;
 import javax.lang.model.element.ElementKind;
 import javax.lang.model.element.Modifier;
 import javax.lang.model.element.TypeElement;
+import javax.lang.model.util.ElementFilter;
 import javax.tools.Diagnostic;
 
 /**
@@ -26,34 +28,52 @@ public class MetamodelGenerator extends AbstractProcessor {
     static final String ERROR_MESSAGE = "wrong use of annotation: @GenerateModel is only allowed on classes, "
                                         + "abstract classes and interfaces that are not private";
 
-    private int round;
+    /** Qualified name of each annotated type by the qualified name of its metamodel. */
+    private final Map<String, String> beanByMetamodel = new HashMap<>();
 
     @Override
     public boolean process(Set<? extends TypeElement> annotations, RoundEnvironment roundEnv) {
-        roundEnv.getElementsAnnotatedWith(GenerateModel.class).forEach(this::generateMetamodel);
-        if (!roundEnv.processingOver() && round > 20) {
-            messager().printMessage(Diagnostic.Kind.ERROR, "possible processing loop detected (21)");
-        }
-        round++;
+        List<TypeElement> types = ElementFilter.typesIn(roundEnv.getElementsAnnotatedWith(GenerateModel.class)).stream()
+                                               .filter(this::checkAllowed)
+                                               .toList();
+        // Check all names before writing, so that no file is written for either of two clashing types.
+        Set<String> clashing = types.stream().filter(type -> !checkUnique(type)).map(this::metamodelName)
+                                    .collect(Collectors.toSet());
+        types.stream().filter(type -> !clashing.contains(metamodelName(type))).forEach(this::generateMetamodel);
         return false;
     }
 
-    private void generateMetamodel(Element element) {
-        TypeElement typeElement = (TypeElement) element;
-        if (!isAllowed(typeElement)) {
-            messager().printMessage(Diagnostic.Kind.ERROR, ERROR_MESSAGE, element, annotationOf(element));
-            return;
-        }
-        messager().printMessage(Diagnostic.Kind.NOTE, "processing " + element);
-        new AttributeCollector(processingEnv).collect(typeElement)
-                                             .ifPresent(attributes -> writeMetaClass(typeElement, attributes));
+    private void generateMetamodel(TypeElement type) {
+        processingEnv.getMessager().printMessage(Diagnostic.Kind.NOTE, "processing " + type);
+        new AttributeCollector(processingEnv).collect(type)
+                                             .ifPresent(attributes -> writeMetaClass(type, attributes));
     }
 
     /** The generated class is in the same package and has to see the annotated type. */
-    private static boolean isAllowed(TypeElement type) {
+    private boolean checkAllowed(TypeElement type) {
         boolean allowedKind = type.getKind() == ElementKind.CLASS || type.getKind() == ElementKind.INTERFACE;
-        return allowedKind && Stream.<Element>iterate(type, Objects::nonNull, Element::getEnclosingElement)
-                                    .noneMatch(element -> element.getModifiers().contains(Modifier.PRIVATE));
+        boolean allowed = allowedKind && Stream.<Element>iterate(type, Objects::nonNull, Element::getEnclosingElement)
+                                               .noneMatch(element -> element.getModifiers().contains(Modifier.PRIVATE));
+        if (!allowed) {
+            processingEnv.getMessager().printMessage(Diagnostic.Kind.ERROR, ERROR_MESSAGE, type, annotationOf(type));
+        }
+        return allowed;
+    }
+
+    /** Nested types share a metamodel name if their simple names are equal. */
+    private boolean checkUnique(TypeElement type) {
+        String other = beanByMetamodel.putIfAbsent(metamodelName(type), type.getQualifiedName().toString());
+        if (other == null) {
+            return true;
+        }
+        error(type, "the metamodels of " + other + " and " + type.getQualifiedName() + " have the same name, "
+                    + metamodelName(type));
+        return false;
+    }
+
+    private String metamodelName(TypeElement type) {
+        return processingEnv.getElementUtils().getPackageOf(type).getQualifiedName() + "."
+               + MetaClassWriter.metaClassName(type);
     }
 
     private static AnnotationMirror annotationOf(Element element) {
@@ -66,7 +86,7 @@ public class MetamodelGenerator extends AbstractProcessor {
 
     @Override
     public Set<String> getSupportedAnnotationTypes() {
-        return Collections.singleton(GenerateModel.class.getCanonicalName());
+        return Set.of(GenerateModel.class.getCanonicalName());
     }
 
     @Override
@@ -74,16 +94,15 @@ public class MetamodelGenerator extends AbstractProcessor {
         return SourceVersion.latestSupported();
     }
 
-    private void writeMetaClass(TypeElement element, List<AttributeModel> attributes) {
+    private void writeMetaClass(TypeElement type, List<AttributeModel> attributes) {
         try {
-            new MetaClassWriter(element, attributes).writeTo(processingEnv.getFiler());
+            new MetaClassWriter(type, attributes).writeTo(processingEnv.getFiler());
         } catch (IOException e) {
-            messager().printMessage(Diagnostic.Kind.ERROR, "Writing metaclass failed", element);
+            error(type, "Writing metaclass failed: " + e.getMessage());
         }
     }
 
-    private Messager messager() {
-        return processingEnv.getMessager();
+    private void error(TypeElement type, String message) {
+        processingEnv.getMessager().printMessage(Diagnostic.Kind.ERROR, message, type);
     }
-
 }
