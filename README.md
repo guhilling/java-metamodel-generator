@@ -11,6 +11,8 @@ This library (metamodel-generator) provides an annotation-processor that will cr
 
 ## Setup
 
+Requires Java 17 or later.
+
 Include the `api` artifact as a normal dependency.
 The processor is not a dependency: register it with the compiler as an annotation processor.
 Since JDK 23, javac does not run annotation processors found on the class path by default.
