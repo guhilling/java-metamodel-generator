@@ -1,0 +1,53 @@
+# Releasing
+
+Releases are made with the `maven-release-plugin` and published to Maven Central
+by the `central-publishing-maven-plugin`. Both are configured in the root `pom.xml`.
+
+## Prerequisites
+
+- Write access to the repository and a clean checkout of `master` that is up to date with `origin`.
+- JDK 17 or later and Maven 3.6 or later (enforced by the `release` profile).
+- A GPG key for signing; the `release` profile runs `maven-gpg-plugin` (`sign`) in the `verify` phase.
+  The key must be usable non-interactively (agent or `-Dgpg.passphrase`).
+  The public key must be published on a key server (assumption: Central validates signatures against public key servers).
+- A Central Portal user token in `~/.m2/settings.xml` under the server id `central`
+  (`publishingServerId` in the pom), and a verified namespace `de.hilling.lang.metamodel` on the Central Portal (assumption).
+- The pull request CI job "Release rehearsal" is green: it runs `mvn -B -Prelease -Dgpg.skip verify`
+  (release profile, no signing, no deploy).
+
+## Commands
+
+Check the release build locally without signing or deploying:
+
+```
+mvn -B -Prelease -Dgpg.skip clean verify
+```
+
+Prepare and perform the release:
+
+```
+mvn -B release:prepare
+mvn -B release:perform
+```
+
+- `release:prepare` sets the release version, commits, tags and moves to the next `-SNAPSHOT` version.
+  It asks for (or accepts as parameters) the release version, the tag name and the next development version.
+  The tag name defaults to `metamodel-generator-<version>`, as in the existing tags.
+- `release:perform` checks out the tag and runs the goal `deploy` with the `release` profile
+  (`goals`, `useReleaseProfile` and `releaseProfiles` in the pom).
+  The Central plugin bundles the artifacts of `metamodel-generator`, `api` and `processor`,
+  uploads the bundle and, because `autoPublish` is `true`, publishes it without a manual step in the Central Portal.
+  The `integration-tests` module is not published.
+- If `release:prepare` fails or the release is abandoned, `mvn release:rollback` and `mvn release:clean`
+  restore the working copy. A tag that has already been pushed must be removed by hand.
+
+## Check on Maven Central afterwards
+
+- The deployment in the [Central Portal](https://central.sonatype.com/publishing/deployments) is in state `PUBLISHED`
+  (assumption: the portal shows validation errors there if it is not).
+- `https://repo.maven.apache.org/maven2/de/hilling/lang/metamodel/` lists the new version for
+  `metamodel-generator`, `api` and `processor`, and does not list `integration-tests` for it.
+  Search indexes (search.maven.org, badge in the README) may lag behind by some time (assumption).
+- Each published version contains the jar, `-sources.jar`, `-javadoc.jar`, the `.pom` and the `.asc` signatures.
+- The git tag exists on GitHub and `master` carries the next `-SNAPSHOT` version.
+- A test project can resolve the new `api` and `processor` versions from Central.
