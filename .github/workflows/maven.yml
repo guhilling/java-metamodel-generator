@@ -2,8 +2,11 @@ name: Build Static Metamodel Generator
 
 on:
   push:
+    branches: [master]
   pull_request:
 
+permissions:
+  contents: read
 
 jobs:
   build:
@@ -12,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        java: [ '17', '21', '24' ]
+        java: [ '17', '21', '25' ]
 
     steps:
     - name: Checkout
@@ -25,13 +28,8 @@ jobs:
         distribution: temurin
         java-version: ${{ matrix.java }}
         cache: maven
-    - name: Maven Build JDK ${{ matrix.java }}
-      run: mvn -B package --file pom.xml -DskipTests
-    - name: Maven Test JDK ${{ matrix.java }}
-      run: mvn -B test --file pom.xml
-    - name: JaCoCo Report JDK ${{ matrix.java }}
-      if: matrix.java == '17'
-      run: mvn -B jacoco:report --file pom.xml
+    - name: Maven Verify JDK ${{ matrix.java }}
+      run: mvn -B verify --file pom.xml
 
   release-rehearsal:
     name: Release rehearsal (no signing, no deploy)
