@@ -198,18 +198,15 @@ class EdgeCaseTableTest {
                 works("23", "interface",
                       bean("interface A", "String getName();"),
                       model(ro("name", String.class))),
-                defect("24", "enum", "#175",
-                       bean("enum A", "RED;", "public String getLabel() { return null; }"),
-                       model(ro("label", String.class)),
-                       rejected(error(2, "wrong use of annotation"))),
-                defect("25", "record", "#175",
-                       bean("record A(int x, int y)"),
-                       model(),
-                       rejected(error(2, "wrong use of annotation"))),
-                defect("26", "annotation type: error, but the file is written anyway", "#175",
-                       bean("@interface A"),
-                       rejectedButWritten(error(2, MetamodelVerifier.ERROR_MESSAGE)),
-                       rejected(error(2, "wrong use of annotation"))),
+                works("24", "enum",
+                      bean("enum A", "RED;", "public String getLabel() { return null; }"),
+                      rejected(error(2, "wrong use of annotation"))),
+                works("25", "record",
+                      bean("record A(int x, int y)"),
+                      rejected(error(2, "wrong use of annotation"))),
+                works("26", "annotation type",
+                      bean("@interface A"),
+                      rejected(error(2, "wrong use of annotation"))),
                 works("27", "generic class",
                       bean("class A<T>", "public String getName() { return null; }"),
                       rejected(error(3, "type parameter"))),
@@ -238,12 +235,37 @@ class EdgeCaseTableTest {
                        rejectedButWritten(error("p/Outer2.java", 4, "Writing metaclass failed")),
                        rejected(error("p/Outer2.java", 4, "Outer1.Inner", "Outer2.Inner"))),
 
+                works("39", "private nested class",
+                      List.of(src("p.Outer",
+                                  "package p;",
+                                  "public class Outer {",
+                                  "    @de.hilling.lang.metamodel.GenerateModel",
+                                  "    private static class Inner {",
+                                  "        public String getName() { return null; }",
+                                  "    }",
+                                  "}")),
+                      "p.Inner__Metamodel",
+                      rejected(error("p/Outer.java", 3, "wrong use of annotation"))),
+                works("40", "nested class in a private class",
+                      List.of(src("p.Outer",
+                                  "package p;",
+                                  "public class Outer {",
+                                  "    private static class Hidden {",
+                                  "        @de.hilling.lang.metamodel.GenerateModel",
+                                  "        public static class Inner {",
+                                  "            public String getName() { return null; }",
+                                  "        }",
+                                  "    }",
+                                  "}")),
+                      "p.Inner__Metamodel",
+                      rejected(error("p/Outer.java", 4, "wrong use of annotation"))),
+
                 // --- build environment
                 works("31", "build machine with Turkish default locale",
                       bean("class A", "public String getId() { return null; }"),
                       model(ro("id", String.class)))
-                       .withLocale(Locale.forLanguageTag("tr-TR")));
-   }
+                        .withLocale(Locale.forLanguageTag("tr-TR")));
+    }
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("rows")
@@ -415,7 +437,7 @@ class EdgeCaseTableTest {
         try {
             Compilation compilation;
             try {
-                compilation = javac().withProcessors(new MetamodelVerifier(), new MetamodelGenerator())
+                compilation = javac().withProcessors(new MetamodelGenerator())
                                      .compile(row.sources());
             } catch (RuntimeException e) {
                 return new Crash(rootCause(e).getClass().getSimpleName());
@@ -451,7 +473,7 @@ class EdgeCaseTableTest {
             files.setLocationFromPaths(StandardLocation.CLASS_OUTPUT, List.of(output));
             JavaCompiler.CompilationTask task = compiler.getTask(Writer.nullWriter(), files, diagnostic -> { }, null,
                                                                  null, row.sources());
-            task.setProcessors(List.of(new MetamodelVerifier(), new MetamodelGenerator()));
+            task.setProcessors(List.of(new MetamodelGenerator()));
             task.call();
             return Files.exists(output.resolve(row.metamodel().replace('.', '/') + ".java"));
         } catch (IOException e) {
