@@ -22,7 +22,7 @@ public class MetamodelGeneratorTest {
 
     @BeforeEach
     public void setUpCompiler() {
-        compiler = javac().withProcessors(new MetamodelVerifier(), new MetamodelGenerator());
+        compiler = javac().withProcessors(new MetamodelGenerator());
     }
 
     @Test
@@ -49,7 +49,7 @@ public class MetamodelGeneratorTest {
         Compilation compilation = compiler.compile(illegalSource);
 
         assertThat(compilation).failed();
-        assertThat(compilation).hadErrorContaining(MetamodelVerifier.ERROR_MESSAGE)
+        assertThat(compilation).hadErrorContaining(MetamodelGenerator.ERROR_MESSAGE)
                                .inFile(illegalSource)
                                .onLine(3)
                                .atColumn(1);
