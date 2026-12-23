@@ -7,7 +7,6 @@
     </parent>
 
     <artifactId>api</artifactId>
-    <version>3.0.0-SNAPSHOT</version>
     <name>Static Metamodel Generator API</name>
 
     <dependencies>
