@@ -45,8 +45,8 @@ class AttributeCollector {
      * @return the attributes in declaration order, or empty if an error was reported.
      */
     Optional<List<AttributeModel>> collect(TypeElement type) {
-        if (!type.getTypeParameters().isEmpty()) {
-            error(type, "a class with type parameters cannot have a metamodel");
+        if (isGeneric(type)) {
+            error(type, "a class with type parameters, its own or of an outer class, cannot have a metamodel");
             return Optional.empty();
         }
         List<ExecutableElement> methods = ElementFilter.methodsIn(type.getEnclosedElements());
@@ -59,7 +59,8 @@ class AttributeCollector {
             String name = attributeName(getter);
             getterNames.add(name);
             if (isUsable(getter, name)) {
-                attributes.add(new AttributeModel(name, getter, findSetter(name, getter, setters)));
+                attributes.add(new AttributeModel(name, getter, findSetter(name, getter, setters),
+                                                  types.erasure(getter.getReturnType())));
             }
         }
         setters.stream()
@@ -68,6 +69,15 @@ class AttributeCollector {
                                                         setter.getSimpleName() + " is ignored: no matching getter",
                                                         setter));
         return valid ? Optional.of(attributes) : Optional.empty();
+    }
+
+    /** An inner class that is not static can use the type parameters of its outer class. */
+    private static boolean isGeneric(TypeElement type) {
+        if (!type.getTypeParameters().isEmpty()) {
+            return true;
+        }
+        return !type.getModifiers().contains(Modifier.STATIC)
+               && type.getEnclosingElement() instanceof TypeElement outer && isGeneric(outer);
     }
 
     /** JavaBeans names only: the prefix is followed by an upper-case letter. */

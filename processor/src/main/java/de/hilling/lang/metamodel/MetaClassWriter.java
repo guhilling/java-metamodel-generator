@@ -15,6 +15,7 @@ import com.palantir.javapoet.MethodSpec;
 import com.palantir.javapoet.ParameterizedTypeName;
 import com.palantir.javapoet.TypeName;
 import com.palantir.javapoet.TypeSpec;
+import com.palantir.javapoet.WildcardTypeName;
 
 /**
  * Create meta model class for given Type.
@@ -55,7 +56,7 @@ class MetaClassWriter {
 
         classBuilder.addMethod(MethodSpec.methodBuilder("attributes")
                                          .addModifiers(Modifier.PUBLIC, Modifier.STATIC)
-                                         .returns(ParameterizedTypeName.get(List.class, Attribute.class))
+                                         .returns(attributeListType())
                                          .addStatement("return $L", ATTRIBUTES_FIELD)
                                          .build());
 
@@ -64,10 +65,18 @@ class MetaClassWriter {
         javaFile.writeTo(filer);
     }
 
+    /** {@code List<Attribute<Bean, ?>>}. */
+    private ParameterizedTypeName attributeListType() {
+        return ParameterizedTypeName.get(ClassName.get(List.class),
+                                         ParameterizedTypeName.get(ClassName.get(Attribute.class),
+                                                                   TypeName.get(beanType.asType()),
+                                                                   WildcardTypeName.subtypeOf(Object.class)));
+    }
+
     private FieldSpec createAttributeListField() {
         CodeBlock names = attributes.stream().map(attribute -> CodeBlock.of("$N", attribute.name()))
                                     .collect(CodeBlock.joining(", "));
-        return FieldSpec.builder(ParameterizedTypeName.get(List.class, Attribute.class), ATTRIBUTES_FIELD)
+        return FieldSpec.builder(attributeListType(), ATTRIBUTES_FIELD)
                         .addModifiers(Modifier.PRIVATE, Modifier.STATIC, Modifier.FINAL)
                         .initializer("$T.of($L)", List.class, names).build();
     }

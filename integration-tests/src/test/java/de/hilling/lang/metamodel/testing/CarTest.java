@@ -29,6 +29,18 @@ class CarTest {
     }
 
     @Test
+    void inspectAttributesDynamically() {
+        List<String> description = Car__Metamodel.attributes().stream()
+                                                 .map(attribute -> attribute + " "
+                                                                   + attribute.getJavaType().getSimpleName() + " "
+                                                                   + attribute.readAttribute(car))
+                                                 .toList();
+
+        assertEquals(List.of("Car.model String Golf", "Car.year int 1974", "Car.owners List [Erna, Gunnar]"),
+                     description);
+    }
+
+    @Test
     void writeAttributes() {
         Car__Metamodel.model.writeAttribute(car, "Polo");
         assertEquals("Polo", car.getModel());
