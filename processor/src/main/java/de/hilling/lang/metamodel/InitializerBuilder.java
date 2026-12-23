@@ -22,39 +22,35 @@ import com.squareup.javapoet.TypeSpec;
 class InitializerBuilder {
     private static final String BEAN_PARAMETER_NAME = "object";
 
-    private final String        name;
     private final TypeName      attributeTypeName;
     private final TypeName      classTypeName;
-    private final AttributeInfo info;
+    private final AttributeModel attribute;
 
-    InitializerBuilder(TypeElement beanType, String name, AttributeInfo info) {
-        this.name = name;
-        this.info = info;
-        attributeTypeName = Utils.getAttributeTypeName(info);
+    InitializerBuilder(TypeElement beanType, AttributeModel attribute) {
+        this.attribute = attribute;
+        attributeTypeName = TypeName.get(attribute.type()).box();
         classTypeName = TypeName.get(beanType.asType());
     }
 
     CodeBlock invoke() {
         final CodeBlock.Builder builder = CodeBlock.builder();
-        builder.addStatement("$N = $L", name, createAttributeImplementation());
+        builder.addStatement("$N = $L", attribute.name(), createAttributeImplementation());
         return builder.build();
     }
 
     private TypeSpec createAttributeImplementation() {
         final ParameterizedTypeName superinterface = implementationTypeName();
-        final String camelName = Utils.firstToUpper(name);
         final List<MethodSpec> methods = new ArrayList<>();
         methods.add(
         MethodSpec.methodBuilder("readAttribute").addAnnotation(Override.class).addModifiers(Modifier.PUBLIC)
                   .addParameter(classTypeName, BEAN_PARAMETER_NAME).returns(attributeTypeName)
-                  .addStatement("return $N.get$L()", BEAN_PARAMETER_NAME, camelName).build());
-        if (info.isWritable()) {
+                  .addStatement("return $N.$N()", BEAN_PARAMETER_NAME, attribute.getter().getSimpleName()).build());
+        attribute.setter().ifPresent(setter ->
             methods.add(
             MethodSpec.methodBuilder("writeAttribute").addAnnotation(Override.class).addModifiers(Modifier.PUBLIC)
                       .addParameter(classTypeName, BEAN_PARAMETER_NAME).addParameter(attributeTypeName, "value")
-                      .addStatement("$N.set$L($N)", BEAN_PARAMETER_NAME, camelName, "value").build());
-        }
-        return TypeSpec.anonymousClassBuilder("$S, $T.class, $T.class", name, classTypeName, unparametrizedName(attributeTypeName))
+                      .addStatement("$N.$N($N)", BEAN_PARAMETER_NAME, setter.getSimpleName(), "value").build()));
+        return TypeSpec.anonymousClassBuilder("$S, $T.class, $T.class", attribute.name(), classTypeName, unparametrizedName(attributeTypeName))
                        .addSuperinterface(superinterface).addMethods(methods).build();
     }
 
@@ -68,7 +64,7 @@ class InitializerBuilder {
 
     private ParameterizedTypeName implementationTypeName() {
         final Class<?> implementationClass;
-        if (info.isWritable()) {
+        if (attribute.writable()) {
             implementationClass = MutableAttributeImplementation.class;
         } else {
             implementationClass = AttributeImplementation.class;

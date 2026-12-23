@@ -12,9 +12,9 @@ public abstract class SimpleObject__Metamodel {
 
     public static final MutableAttribute<SimpleObject, String> name;
 
-    public static final MutableAttribute<SimpleObject, List<String>> friends;
-
     public static final Attribute<SimpleObject, Integer> age;
+
+    public static final MutableAttribute<SimpleObject, List<String>> friends;
 
     static {
         name = new MutableAttributeImplementation<SimpleObject, String>("name", SimpleObject.class, String.class) {
@@ -28,6 +28,12 @@ public abstract class SimpleObject__Metamodel {
                 object.setName(value);
             }
         };
+        age = new AttributeImplementation<SimpleObject, Integer>("age", SimpleObject.class, Integer.class) {
+            @Override
+            public Integer readAttribute(SimpleObject object) {
+                return object.getAge();
+            }
+        };
         friends = new MutableAttributeImplementation<SimpleObject, List<String>>("friends", SimpleObject.class, List.class) {
             @Override
             public List<String> readAttribute(SimpleObject object) {
@@ -37,12 +43,6 @@ public abstract class SimpleObject__Metamodel {
             @Override
             public void writeAttribute(SimpleObject object, List<String> value) {
                 object.setFriends(value);
-            }
-        };
-        age = new AttributeImplementation<SimpleObject, Integer>("age", SimpleObject.class, Integer.class) {
-            @Override
-            public Integer readAttribute(SimpleObject object) {
-                return object.getAge();
             }
         };
         List<Attribute> attributesList = new LinkedList<>();

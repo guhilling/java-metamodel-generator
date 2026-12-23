@@ -2,6 +2,7 @@ package de.hilling.lang.metamodel;
 
 import java.io.IOException;
 import java.util.Collections;
+import java.util.List;
 import java.util.Set;
 
 import javax.annotation.processing.AbstractProcessor;
@@ -32,8 +33,8 @@ public class MetamodelGenerator extends AbstractProcessor {
     private void generateMetamodel(Element element) {
         TypeElement typeElement = (TypeElement) element;
         messager().printMessage(Diagnostic.Kind.NOTE, "processing " + element);
-        final ClassModel classModel = new ClassHandler(typeElement, processingEnv).invoke();
-        writeMetaClass(typeElement, classModel);
+        new AttributeCollector(processingEnv).collect(typeElement)
+                                             .ifPresent(attributes -> writeMetaClass(typeElement, attributes));
     }
 
     @Override
@@ -46,9 +47,9 @@ public class MetamodelGenerator extends AbstractProcessor {
         return SourceVersion.latestSupported();
     }
 
-    private void writeMetaClass(TypeElement element, ClassModel classModel) {
+    private void writeMetaClass(TypeElement element, List<AttributeModel> attributes) {
         try {
-            new MetaClassWriter(element, classModel).invoke();
+            new MetaClassWriter(element, attributes).writeTo(processingEnv.getFiler());
         } catch (IOException e) {
             messager().printMessage(Diagnostic.Kind.ERROR, "Writing metaclass failed", element);
         }

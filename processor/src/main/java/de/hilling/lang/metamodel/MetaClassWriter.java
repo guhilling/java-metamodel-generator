@@ -5,6 +5,7 @@ import java.util.Collections;
 import java.util.LinkedList;
 import java.util.List;
 
+import javax.annotation.processing.Filer;
 import javax.lang.model.element.Modifier;
 import javax.lang.model.element.TypeElement;
 
@@ -26,17 +27,17 @@ class MetaClassWriter {
     private static final String ATTRIBUTES_FIELD = "ATTRIBUTES";
 
     private final TypeElement beanType;
-    private final ClassModel  classModel;
+    private final List<AttributeModel> attributes;
     private final String      metaClassName;
 
     /**
-     * Initialize class with {@link TypeElement} and {@link ClassModel} containing attributes.
+     * Initialize class with {@link TypeElement} and its attributes.
      * @param beanType the bean class.
-     * @param classModel attribute informations about the bean class.
+     * @param attributes attributes in declaration order.
      */
-    MetaClassWriter(TypeElement beanType, ClassModel classModel) {
+    MetaClassWriter(TypeElement beanType, List<AttributeModel> attributes) {
         this.beanType = beanType;
-        this.classModel = classModel;
+        this.attributes = attributes;
         metaClassName = beanType.getSimpleName() + SUFFIX;
     }
 
@@ -44,11 +45,11 @@ class MetaClassWriter {
      * Create the Metamodel class.
      * @throws IOException if source file cannot be written.
      */
-    void invoke() throws IOException {
+    void writeTo(Filer filer) throws IOException {
         TypeSpec.Builder classBuilder = TypeSpec.classBuilder(metaClassName)
                                                 .addModifiers(Modifier.PUBLIC, Modifier.ABSTRACT);
         classBuilder.addField(createAttributeListField());
-        classModel.attributes().forEach((name, type) -> classBuilder.addField(createFieldSpec(name, type)));
+        attributes.forEach(attribute -> classBuilder.addField(createFieldSpec(attribute)));
 
         classBuilder.addMethod(MethodSpec.methodBuilder("attributes")
                                          .addModifiers(Modifier.PUBLIC, Modifier.STATIC)
@@ -59,7 +60,7 @@ class MetaClassWriter {
 
         JavaFile javaFile = JavaFile.builder(ClassName.get(beanType).packageName(), classBuilder.build()).indent("    ")
                                     .build();
-        javaFile.writeTo(classModel.getEnvironment().getFiler());
+        javaFile.writeTo(filer);
     }
 
     private FieldSpec createAttributeListField() {
@@ -69,26 +70,26 @@ class MetaClassWriter {
 
     private CodeBlock createStaticInitializerBlock() {
         final CodeBlock.Builder builder = CodeBlock.builder();
-        classModel.attributes().forEach((name, type) -> builder.add(new InitializerBuilder(beanType, name, type).invoke()));
+        attributes.forEach(attribute -> builder.add(new InitializerBuilder(beanType, attribute).invoke()));
         builder.addStatement("$T<$T> attributesList = new $T<>()", List.class, Attribute.class, LinkedList.class);
-        for (String attributeName : classModel.names()) {
-            builder.addStatement("attributesList.add($L)", attributeName);
+        for (AttributeModel attribute : attributes) {
+            builder.addStatement("attributesList.add($N)", attribute.name());
         }
         builder.addStatement("$L = $T.unmodifiableList(attributesList)", ATTRIBUTES_FIELD, Collections.class);
         return builder.build();
     }
 
-    private FieldSpec createFieldSpec(String attributeName, AttributeInfo info) {
-        final ParameterizedTypeName fieldType = declarationTypeName(info);
-        return FieldSpec.builder(fieldType, attributeName)
+    private FieldSpec createFieldSpec(AttributeModel attribute) {
+        final ParameterizedTypeName fieldType = declarationTypeName(attribute);
+        return FieldSpec.builder(fieldType, attribute.name())
                         .addModifiers(Modifier.PUBLIC, Modifier.STATIC, Modifier.FINAL).build();
     }
 
-    private ParameterizedTypeName declarationTypeName(AttributeInfo info) {
-        final TypeName attributeTypeName = Utils.getAttributeTypeName(info);
+    private ParameterizedTypeName declarationTypeName(AttributeModel attribute) {
+        final TypeName attributeTypeName = TypeName.get(attribute.type()).box();
         final TypeName classTypeName = TypeName.get(beanType.asType());
         final Class<?> declaredClass;
-        if (info.isWritable()) {
+        if (attribute.writable()) {
             declaredClass = MutableAttribute.class;
         } else {
             declaredClass = Attribute.class;
