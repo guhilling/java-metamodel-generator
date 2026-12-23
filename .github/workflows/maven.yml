@@ -13,13 +13,6 @@ jobs:
       fail-fast: false
       matrix:
         java: [ '17', '21', '24' ]
-#              sonar:sonar
-#              -Dsonar.host.url=https://sonarcloud.io
-#              -Dsonar.organization=guhilling
-#              -Dsonar.projectKey=guhilling_java-metamodel-generator
-    env:
-      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
-
 
     steps:
     - name: Checkout

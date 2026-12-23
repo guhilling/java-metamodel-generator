@@ -17,12 +17,12 @@
         <dependency>
             <groupId>de.hilling.lang.metamodel</groupId>
             <artifactId>api</artifactId>
-            <version>3.0.0-SNAPSHOT</version>
+            <version>${project.version}</version>
         </dependency>
         <dependency>
             <groupId>de.hilling.lang.metamodel</groupId>
             <artifactId>processor</artifactId>
-            <version>3.0.0-SNAPSHOT</version>
+            <version>${project.version}</version>
             <scope>provided</scope>
         </dependency>
         <dependency>
