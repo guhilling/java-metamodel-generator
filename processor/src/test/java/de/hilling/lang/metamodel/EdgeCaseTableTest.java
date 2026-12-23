@@ -20,6 +20,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
 import javax.tools.Diagnostic;
@@ -36,12 +37,7 @@ import com.google.testing.compile.Compilation;
 import com.google.testing.compile.JavaFileObjects;
 
 /**
- * One row per input the processor can meet, with the outcome it has today.
- * <p>
- * A row that works as intended has one outcome. A row with a known defect has two: {@code today}, which the test pins,
- * and {@code wanted}, the behaviour decided for 3.0.0. When a change makes such a row behave as wanted, the test fails
- * and asks to turn the row into a plain one; when it changes the row in any other way, the test fails too. So every
- * change of behaviour is visible here.
+ * One row per input the processor can meet, with its outcome. A new case or a changed decision is a change of a row.
  * <p>
  * The outcome of a working row is read the way a client reads it: the generated class is loaded and
  * {@code attributes()} is called, so names, order, Java type and writability are checked, not the generated text.
@@ -52,216 +48,250 @@ class EdgeCaseTableTest {
     static Stream<Row> rows() {
         return Stream.of(
                 // --- accessors that work
-                works("01", "getter without setter",
-                      bean("class A", "public String getName() { return null; }"),
-                      model(ro("name", String.class))),
-                works("02", "getter with a parameter and setter with two are not accessors",
-                      bean("class A",
-                           "public String getId() { return null; }",
-                           "public String getName(boolean upper) { return null; }",
-                           "public void setName(String name, boolean trim) { }"),
-                      model(ro("id", String.class))),
-                defect("03", "primitive getter", "#177",
-                       bean("class A", "public int getAge() { return 0; }"),
-                       model(ro("age", Integer.class)),
-                       model(ro("age", int.class))),
-                works("04", "parameterized type with setter: erased Java type",
-                      bean("class A",
-                           "public java.util.List<String> getFriends() { return null; }",
-                           "public void setFriends(java.util.List<String> friends) { }"),
-                      model(rw("friends", List.class))),
-                works("05", "attributes() keeps declaration order",
-                      bean("class A",
-                           "public String getZeta() { return null; }",
-                           "public String getAlpha() { return null; }",
-                           "public String getMiddle() { return null; }"),
-                      model(ro("zeta", String.class), ro("alpha", String.class), ro("middle", String.class))),
-                works("06", "overloaded setters, one matching the getter",
-                      bean("class A",
-                           "public String getX() { return null; }",
-                           "public void setX(String x) { }",
-                           "public void setX(int x) { }"),
-                      model(rw("x", String.class))),
-                works("07", "wildcards and arrays",
-                      bean("class A",
-                           "public java.util.List<? extends Number> getNumbers() { return null; }",
-                           "public String[] getTags() { return null; }",
-                           "public int[] getIds() { return null; }"),
-                      model(ro("numbers", List.class), ro("tags", String[].class), ro("ids", int[].class))),
+                row("01", "getter without setter",
+                    bean("class A", "public String getName() { return null; }"),
+                    model(ro("name", String.class))),
+                row("02", "getter with a parameter and setter with two are not accessors",
+                    bean("class A",
+                         "public String getId() { return null; }",
+                         "public String getName(boolean upper) { return null; }",
+                         "public void setName(String name, boolean trim) { }"),
+                    model(ro("id", String.class))),
+                row("03", "primitive getter",
+                    bean("class A", "public int getAge() { return 0; }"),
+                    model(ro("age", int.class))),
+                row("04", "parameterized type with setter: erased Java type",
+                    bean("class A",
+                         "public java.util.List<String> getFriends() { return null; }",
+                         "public void setFriends(java.util.List<String> friends) { }"),
+                    model(rw("friends", List.class))),
+                row("05", "attributes() keeps declaration order",
+                    bean("class A",
+                         "public String getZeta() { return null; }",
+                         "public String getAlpha() { return null; }",
+                         "public String getMiddle() { return null; }"),
+                    model(ro("zeta", String.class), ro("alpha", String.class), ro("middle", String.class))),
+                row("06", "overloaded setters, one matching the getter",
+                    bean("class A",
+                         "public String getX() { return null; }",
+                         "public void setX(String x) { }",
+                         "public void setX(int x) { }"),
+                    model(rw("x", String.class))),
+                row("07", "wildcards and arrays",
+                    bean("class A",
+                         "public java.util.List<? extends Number> getNumbers() { return null; }",
+                         "public String[] getTags() { return null; }",
+                         "public int[] getIds() { return null; }"),
+                    model(ro("numbers", List.class), ro("tags", String[].class), ro("ids", int[].class))),
 
-                // --- setters without a getter (#174: skipped with a warning at the setter)
-                works("08", "setter without getter",
-                      bean("class A", "public void setName(String name) { }"),
-                      model(warning(4, "no matching getter"))),
-                works("09", "boolean bean: is-getter is not an accessor, so its setter has no getter",
-                      bean("class A",
-                           "public boolean isActive() { return false; }",
-                           "public void setActive(boolean active) { }"),
-                      model(warning(5, "no matching getter"))),
-                works("10", "only the setter is overridden in the annotated subclass",
-                      List.of(src("p.B", "package p;",
-                                  "public class B {",
-                                  "    public String getName() { return null; }",
-                                  "    public void setName(String name) { }",
-                                  "}"),
-                              src("p.A", "package p;",
-                                  "@de.hilling.lang.metamodel.GenerateModel",
-                                  "public class A extends B {",
-                                  "    @Override public void setName(String name) { }",
-                                  "}")),
-                      model(warning(4, "no matching getter"))),
+                row("41", "array of a generic type",
+                    bean("class A", "public java.util.List<String>[] getLists() { return null; }"),
+                    model(ro("lists", List[].class))),
+                row("42", "setter of a primitive attribute",
+                    bean("class A",
+                         "public boolean getOk() { return false; }",
+                         "public void setOk(boolean ok) { }"),
+                    model(rw("ok", boolean.class))),
+                row("43", "more attributes than List.of has parameters",
+                    bean("class A", IntStream.range(0, 11).mapToObj(i -> "public int getN" + i + "() { return 0; }")
+                                             .toArray(String[]::new)),
+                    model(IntStream.range(0, 11).mapToObj(i -> ro("n" + i, int.class)).toArray())),
 
-                // --- accessor names (#174: only get/set followed by an upper-case letter are candidates)
-                works("11", "lower-case remainder: getaway() is an ordinary method",
-                      bean("class A", "public String getaway() { return null; }"),
-                      model()),
-                works("12", "lower-case remainder: settle(int) is an ordinary method",
-                      bean("class A", "public void settle(int x) { }"),
-                      model()),
-                works("13", "get() has no attribute name and is an ordinary method, as in Supplier",
-                      bean("class A", "public String get() { return null; }"),
-                      model()),
-                works("14", "keyword as attribute name: getDefault()",
-                      bean("class A", "public String getDefault() { return null; }"),
-                      rejected(error(4, "attribute name"))),
-                works("15", "attribute named like the generator's local variable",
-                      bean("class A", "public String getAttributesList() { return null; }"),
-                      model(ro("attributesList", String.class))),
+                // --- setters without a getter (skipped with a warning at the setter)
+                row("08", "setter without getter",
+                    bean("class A", "public void setName(String name) { }"),
+                    model(warning(4, "no matching getter"))),
+                row("09", "boolean bean: is-getter is not an accessor, so its setter has no getter",
+                    bean("class A",
+                         "public boolean isActive() { return false; }",
+                         "public void setActive(boolean active) { }"),
+                    model(warning(5, "no matching getter"))),
+                row("10", "only the setter is overridden in the annotated subclass",
+                    List.of(src("p.B", "package p;",
+                                "public class B {",
+                                "    public String getName() { return null; }",
+                                "    public void setName(String name) { }",
+                                "}"),
+                            src("p.A", "package p;",
+                                "@de.hilling.lang.metamodel.GenerateModel",
+                                "public class A extends B {",
+                                "    @Override public void setName(String name) { }",
+                                "}")),
+                    model(warning(4, "no matching getter"))),
 
-                // --- accessors that cannot be modelled (#174: compile error at the method)
-                works("16", "void getter",
-                      bean("class A", "public void getReady() { }"),
-                      rejected(error(4, "void"))),
-                works("17", "private getter",
-                      bean("class A", "private String getSecret() { return null; }"),
-                      rejected(error(4, "private"))),
-                works("18", "static getter",
-                      bean("class A", "public static A getInstance() { return null; }"),
-                      rejected(error(4, "static"))),
-                works("19", "getter throwing a checked exception",
-                      bean("class A", "public String getName() throws java.io.IOException { return null; }"),
-                      rejected(error(4, "exception"))),
-                works("20", "setter type differs from the getter type",
-                      bean("class A",
-                           "public String getX() { return null; }",
-                           "public void setX(int x) { }"),
-                      rejected(error(5, "type"))),
-                works("21", "getter with its own type variable",
-                      bean("class A", "public <X> X getFoo() { return null; }"),
-                      rejected(error(4, "type variable"))),
+                // --- accessor names (only get/set followed by an upper-case letter are candidates)
+                row("11", "lower-case remainder: getaway() is an ordinary method",
+                    bean("class A", "public String getaway() { return null; }"),
+                    model()),
+                row("12", "lower-case remainder: settle(int) is an ordinary method",
+                    bean("class A", "public void settle(int x) { }"),
+                    model()),
+                row("13", "get() has no attribute name and is an ordinary method, as in Supplier",
+                    bean("class A", "public String get() { return null; }"),
+                    model()),
+                row("14", "keyword as attribute name: getDefault()",
+                    bean("class A", "public String getDefault() { return null; }"),
+                    rejected(error(4, "attribute name"))),
+                row("15", "attribute named like the generator's local variable",
+                    bean("class A", "public String getAttributesList() { return null; }"),
+                    model(ro("attributesList", String.class))),
 
-                works("32", "private setter",
-                      bean("class A",
-                           "public String getX() { return null; }",
-                           "private void setX(String x) { }"),
-                      rejected(error(5, "private"))),
-                works("33", "setter throwing a checked exception",
-                      bean("class A",
-                           "public String getX() { return null; }",
-                           "public void setX(String x) throws Exception { }"),
-                      rejected(error(5, "exception"))),
-                works("34", "unchecked exceptions are allowed",
-                      bean("class A",
-                           "public String getX() throws IllegalStateException { return null; }",
-                           "public void setX(String x) throws IllegalArgumentException, Error { }"),
-                      model(rw("x", String.class))),
-                works("35", "setter of a primitive attribute takes the wrapper type",
-                      bean("class A",
-                           "public int getX() { return 0; }",
-                           "public void setX(Integer x) { }"),
-                      rejected(error(5, "type"))),
-                works("36", "every unusable accessor is reported, not only the first",
-                      bean("class A",
-                           "public void getX() { }",
-                           "private String getY() { return null; }"),
-                      rejected(error(4, "void"), error(5, "private"))),
-                works("37", "setter returning the bean",
-                      bean("class A",
-                           "public String getX() { return null; }",
-                           "public A setX(String x) { return this; }"),
-                      model(rw("x", String.class))),
-                works("38", "type-use annotation on the getter only",
-                      List.of(src("p.Nullable",
-                                  "package p;",
-                                  "@java.lang.annotation.Target(java.lang.annotation.ElementType.TYPE_USE)",
-                                  "public @interface Nullable { }"),
-                              bean("class A",
-                                   "public @Nullable String getX() { return null; }",
-                                   "public void setX(String x) { }")),
-                      model(rw("x", String.class))),
+                // --- accessors that cannot be modelled (compile error at the method)
+                row("16", "void getter",
+                    bean("class A", "public void getReady() { }"),
+                    rejected(error(4, "void"))),
+                row("17", "private getter",
+                    bean("class A", "private String getSecret() { return null; }"),
+                    rejected(error(4, "private"))),
+                row("18", "static getter",
+                    bean("class A", "public static A getInstance() { return null; }"),
+                    rejected(error(4, "static"))),
+                row("19", "getter throwing a checked exception",
+                    bean("class A", "public String getName() throws java.io.IOException { return null; }"),
+                    rejected(error(4, "exception"))),
+                row("20", "setter type differs from the getter type",
+                    bean("class A",
+                         "public String getX() { return null; }",
+                         "public void setX(int x) { }"),
+                    rejected(error(5, "type"))),
+                row("21", "getter with its own type variable",
+                    bean("class A", "public <X> X getFoo() { return null; }"),
+                    rejected(error(4, "type variable"))),
 
-                // --- annotated types (#175: classes, abstract classes and interfaces only)
-                works("22", "abstract class",
-                      bean("abstract class A", "public abstract String getName();"),
-                      model(ro("name", String.class))),
-                works("23", "interface",
-                      bean("interface A", "String getName();"),
-                      model(ro("name", String.class))),
-                works("24", "enum",
-                      bean("enum A", "RED;", "public String getLabel() { return null; }"),
-                      rejected(error(2, "wrong use of annotation"))),
-                works("25", "record",
-                      bean("record A(int x, int y)"),
-                      rejected(error(2, "wrong use of annotation"))),
-                works("26", "annotation type",
-                      bean("@interface A"),
-                      rejected(error(2, "wrong use of annotation"))),
-                works("27", "generic class",
-                      bean("class A<T>", "public String getName() { return null; }"),
-                      rejected(error(3, "type parameter"))),
-                works("28", "class in the default package",
-                      List.of(src("A",
-                                  "@de.hilling.lang.metamodel.GenerateModel",
-                                  "public class A {",
-                                  "    public String getName() { return null; }",
-                                  "}")),
-                      "A__Metamodel",
-                      model(ro("name", String.class))),
-                works("29", "static nested class: metamodel named after the simple name",
-                      List.of(src("p.Outer",
-                                  "package p;",
-                                  "public class Outer {",
-                                  "    @de.hilling.lang.metamodel.GenerateModel",
-                                  "    public static class Inner {",
-                                  "        public String getName() { return null; }",
-                                  "    }",
-                                  "}")),
-                      "p.Inner__Metamodel",
-                      model(ro("name", String.class))),
-                works("30", "two nested classes with the same simple name",
-                      List.of(nested("Outer1"), nested("Outer2")),
-                      "p.Inner__Metamodel",
-                      rejected(error("p/Outer2.java", 4, "Outer1.Inner", "Outer2.Inner"))),
+                row("32", "private setter",
+                    bean("class A",
+                         "public String getX() { return null; }",
+                         "private void setX(String x) { }"),
+                    rejected(error(5, "private"))),
+                row("33", "setter throwing a checked exception",
+                    bean("class A",
+                         "public String getX() { return null; }",
+                         "public void setX(String x) throws Exception { }"),
+                    rejected(error(5, "exception"))),
+                row("34", "unchecked exceptions are allowed",
+                    bean("class A",
+                         "public String getX() throws IllegalStateException { return null; }",
+                         "public void setX(String x) throws IllegalArgumentException, Error { }"),
+                    model(rw("x", String.class))),
+                row("35", "setter of a primitive attribute takes the wrapper type",
+                    bean("class A",
+                         "public int getX() { return 0; }",
+                         "public void setX(Integer x) { }"),
+                    rejected(error(5, "type"))),
+                row("36", "every unusable accessor is reported, not only the first",
+                    bean("class A",
+                         "public void getX() { }",
+                         "private String getY() { return null; }"),
+                    rejected(error(4, "void"), error(5, "private"))),
+                row("37", "setter returning the bean",
+                    bean("class A",
+                         "public String getX() { return null; }",
+                         "public A setX(String x) { return this; }"),
+                    model(rw("x", String.class))),
+                row("38", "type-use annotation on the getter only",
+                    List.of(src("p.Nullable",
+                                "package p;",
+                                "@java.lang.annotation.Target(java.lang.annotation.ElementType.TYPE_USE)",
+                                "public @interface Nullable { }"),
+                            bean("class A",
+                                 "public @Nullable String getX() { return null; }",
+                                 "public void setX(String x) { }")),
+                    model(rw("x", String.class))),
 
-                works("39", "private nested class",
-                      List.of(src("p.Outer",
-                                  "package p;",
-                                  "public class Outer {",
-                                  "    @de.hilling.lang.metamodel.GenerateModel",
-                                  "    private static class Inner {",
-                                  "        public String getName() { return null; }",
-                                  "    }",
-                                  "}")),
-                      "p.Inner__Metamodel",
-                      rejected(error("p/Outer.java", 3, "wrong use of annotation"))),
-                works("40", "nested class in a private class",
-                      List.of(src("p.Outer",
-                                  "package p;",
-                                  "public class Outer {",
-                                  "    private static class Hidden {",
-                                  "        @de.hilling.lang.metamodel.GenerateModel",
-                                  "        public static class Inner {",
-                                  "            public String getName() { return null; }",
-                                  "        }",
-                                  "    }",
-                                  "}")),
-                      "p.Inner__Metamodel",
-                      rejected(error("p/Outer.java", 4, "wrong use of annotation"))),
+                // --- annotated types (classes, abstract classes and interfaces only)
+                row("22", "abstract class",
+                    bean("abstract class A", "public abstract String getName();"),
+                    model(ro("name", String.class))),
+                row("23", "interface",
+                    bean("interface A", "String getName();"),
+                    model(ro("name", String.class))),
+                row("24", "enum",
+                    bean("enum A", "RED;", "public String getLabel() { return null; }"),
+                    rejected(error(2, "wrong use of annotation"))),
+                row("25", "record",
+                    bean("record A(int x, int y)"),
+                    rejected(error(2, "wrong use of annotation"))),
+                row("26", "annotation type",
+                    bean("@interface A"),
+                    rejected(error(2, "wrong use of annotation"))),
+                row("27", "generic class",
+                    bean("class A<T>", "public String getName() { return null; }"),
+                    rejected(error(3, "type parameter"))),
+                row("44", "inner class of a generic class",
+                    List.of(src("p.Outer",
+                                "package p;",
+                                "public class Outer<T> {",
+                                "    @de.hilling.lang.metamodel.GenerateModel",
+                                "    public class Inner {",
+                                "        public T getValue() { return null; }",
+                                "    }",
+                                "}")),
+                    "p.Inner__Metamodel",
+                    rejected(error("p/Outer.java", 4, "type parameter"))),
+                row("45", "static nested class of a generic class",
+                    List.of(src("p.Outer",
+                                "package p;",
+                                "public class Outer<T> {",
+                                "    @de.hilling.lang.metamodel.GenerateModel",
+                                "    public static class Inner {",
+                                "        public String getName() { return null; }",
+                                "    }",
+                                "}")),
+                    "p.Inner__Metamodel",
+                    model(ro("name", String.class))),
+                row("28", "class in the default package",
+                    List.of(src("A",
+                                "@de.hilling.lang.metamodel.GenerateModel",
+                                "public class A {",
+                                "    public String getName() { return null; }",
+                                "}")),
+                    "A__Metamodel",
+                    model(ro("name", String.class))),
+                row("29", "static nested class: metamodel named after the simple name",
+                    List.of(src("p.Outer",
+                                "package p;",
+                                "public class Outer {",
+                                "    @de.hilling.lang.metamodel.GenerateModel",
+                                "    public static class Inner {",
+                                "        public String getName() { return null; }",
+                                "    }",
+                                "}")),
+                    "p.Inner__Metamodel",
+                    model(ro("name", String.class))),
+                row("30", "two nested classes with the same simple name",
+                    List.of(nested("Outer1"), nested("Outer2")),
+                    "p.Inner__Metamodel",
+                    rejected(error("p/Outer2.java", 4, "Outer1.Inner", "Outer2.Inner"))),
+
+                row("39", "private nested class",
+                    List.of(src("p.Outer",
+                                "package p;",
+                                "public class Outer {",
+                                "    @de.hilling.lang.metamodel.GenerateModel",
+                                "    private static class Inner {",
+                                "        public String getName() { return null; }",
+                                "    }",
+                                "}")),
+                    "p.Inner__Metamodel",
+                    rejected(error("p/Outer.java", 3, "wrong use of annotation"))),
+                row("40", "nested class in a private class",
+                    List.of(src("p.Outer",
+                                "package p;",
+                                "public class Outer {",
+                                "    private static class Hidden {",
+                                "        @de.hilling.lang.metamodel.GenerateModel",
+                                "        public static class Inner {",
+                                "            public String getName() { return null; }",
+                                "        }",
+                                "    }",
+                                "}")),
+                    "p.Inner__Metamodel",
+                    rejected(error("p/Outer.java", 4, "wrong use of annotation"))),
 
                 // --- build environment
-                works("31", "build machine with Turkish default locale",
-                      bean("class A", "public String getId() { return null; }"),
-                      model(ro("id", String.class)))
+                row("31", "build machine with Turkish default locale",
+                    bean("class A", "public String getId() { return null; }"),
+                    model(ro("id", String.class)))
                         .withLocale(Locale.forLanguageTag("tr-TR")));
     }
 
@@ -269,16 +299,7 @@ class EdgeCaseTableTest {
     @MethodSource("rows")
     void row(Row row) {
         Outcome observed = observe(row);
-        if (row.wanted() == null) {
-            check(row.today(), observed).ifPresent(problem -> fail(problem + "\nobserved: " + observed));
-            return;
-        }
-        if (check(row.wanted(), observed).isEmpty()) {
-            fail("row " + row.id() + " now behaves as wanted (" + row.issue() + "): make it a plain row with that outcome");
-        }
-        check(row.today(), observed).ifPresent(problem -> fail(
-                "row " + row.id() + " changed, but not into the wanted outcome (" + row.issue() + "): " + problem
-                + "\nobserved: " + observed + "\nwanted:   " + row.wanted()));
+        check(row.outcome(), observed).ifPresent(problem -> fail(problem + "\nobserved: " + observed));
     }
 
     // ----------------------------------------------------------------------------------------------------------------
@@ -290,44 +311,28 @@ class EdgeCaseTableTest {
     private static final class Bean {
     }
 
-    record Row(String id, String title, List<JavaFileObject> sources, String metamodel, Outcome today, Outcome wanted,
-               String issue, Locale locale) {
+    record Row(String id, String title, List<JavaFileObject> sources, String metamodel, Outcome outcome, Locale locale) {
 
         Row withLocale(Locale newLocale) {
-            return new Row(id, title, sources, metamodel, today, wanted, issue, newLocale);
+            return new Row(id, title, sources, metamodel, outcome, newLocale);
         }
 
         @Override
         public String toString() {
-            return id + " " + title + (wanted == null ? "" : " [" + issue + "]");
+            return id + " " + title;
         }
     }
 
-    private static Row works(String id, String title, JavaFileObject source, Outcome outcome) {
-        return works(id, title, List.of(source), "p.A__Metamodel", outcome);
+    private static Row row(String id, String title, JavaFileObject source, Outcome outcome) {
+        return row(id, title, List.of(source), "p.A__Metamodel", outcome);
     }
 
-    private static Row works(String id, String title, List<JavaFileObject> sources, String metamodel, Outcome outcome) {
-        return new Row(id, title, sources, metamodel, outcome, null, null, null);
+    private static Row row(String id, String title, List<JavaFileObject> sources, String metamodel, Outcome outcome) {
+        return new Row(id, title, sources, metamodel, outcome, null);
     }
 
-    private static Row works(String id, String title, List<JavaFileObject> sources, Outcome outcome) {
-        return works(id, title, sources, "p.A__Metamodel", outcome);
-    }
-
-    private static Row defect(String id, String title, String issue, JavaFileObject source, Outcome today,
-                              Outcome wanted) {
-        return defect(id, title, issue, List.of(source), "p.A__Metamodel", today, wanted);
-    }
-
-    private static Row defect(String id, String title, String issue, List<JavaFileObject> sources, Outcome today,
-                              Outcome wanted) {
-        return defect(id, title, issue, sources, "p.A__Metamodel", today, wanted);
-    }
-
-    private static Row defect(String id, String title, String issue, List<JavaFileObject> sources, String metamodel,
-                              Outcome today, Outcome wanted) {
-        return new Row(id, title, sources, metamodel, today, wanted, issue, null);
+    private static Row row(String id, String title, List<JavaFileObject> sources, Outcome outcome) {
+        return row(id, title, sources, "p.A__Metamodel", outcome);
     }
 
     /** {@code p.A} with the annotation on line 2, the declaration on line 3 and the members from line 4. */
@@ -398,18 +403,6 @@ class EdgeCaseTableTest {
 
     private static Rejected rejected(Message... errors) {
         return new Rejected(List.of(errors), false);
-    }
-
-    private static Rejected rejectedButWritten(Message... errors) {
-        return new Rejected(List.of(errors), true);
-    }
-
-    private static Broken broken(String text) {
-        return new Broken(text);
-    }
-
-    private static Crash crash(String exception) {
-        return new Crash(exception);
     }
 
     private static Message warning(long line, String... texts) {
@@ -540,12 +533,6 @@ class EdgeCaseTableTest {
                 return Optional.of("metamodel file written: expected " + rejected.written() + " but was " + actual.written());
             }
             return checkMessages("errors", rejected.errors(), actual.errors());
-        }
-        if (expected instanceof Broken broken) {
-            String text = ((Broken) observed).text();
-            return text.contains(broken.text())
-                   ? Optional.empty()
-                   : Optional.of("generated code error should contain '" + broken.text() + "' but was: " + text);
         }
         return expected.equals(observed) ? Optional.empty() : Optional.of("expected " + expected);
     }

@@ -43,7 +43,7 @@ class PersonTest {
 
     @Test
     void verifyAttributeListOrder() {
-        final List<Attribute> attributes = Person__Metamodel.attributes();
+        final List<Attribute<Person, ?>> attributes = Person__Metamodel.attributes();
         assertEquals(3, attributes.size());
         assertEquals(firstName, attributes.get(0));
         assertEquals(lastName, attributes.get(1));

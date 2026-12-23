@@ -98,9 +98,9 @@ public abstract class Car__Metamodel {
 
     public static final Attribute<Car, List<String>> owners = [...];
 
-    private static final List<Attribute> ATTRIBUTES = List.of(model, year, owners);
+    private static final List<Attribute<Car, ?>> ATTRIBUTES = List.of(model, year, owners);
 
-    public static List<Attribute> attributes() {
+    public static List<Attribute<Car, ?>> attributes() {
         return ATTRIBUTES;
     }
 }
@@ -128,6 +128,7 @@ And you can query as follows (from [CarTest.java](integration-tests/src/test/jav
 
 You can also inspect dynamically using the ```attributes()``` method which is kind of the point of the whole processor!
 The attributes are returned in the order in which the getters are declared in the class.
+`getJavaType()` is the declared type: `int.class` for `int`, `List.class` for `List<String>`.
 
 ## Rules
 

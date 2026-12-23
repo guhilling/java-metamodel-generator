@@ -12,9 +12,9 @@ public abstract class ImmutableObject__Metamodel {
         }
     };
 
-    private static final List<Attribute> ATTRIBUTES = List.of(name);
+    private static final List<Attribute<ImmutableObject, ?>> ATTRIBUTES = List.of(name);
 
-    public static List<Attribute> attributes() {
+    public static List<Attribute<ImmutableObject, ?>> attributes() {
         return ATTRIBUTES;
     }
 

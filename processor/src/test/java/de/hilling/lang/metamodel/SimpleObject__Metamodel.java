@@ -18,7 +18,7 @@ public abstract class SimpleObject__Metamodel {
         }
     };
 
-    public static final Attribute<SimpleObject, Integer> age = new AttributeImplementation<SimpleObject, Integer>("age", SimpleObject.class, Integer.class) {
+    public static final Attribute<SimpleObject, Integer> age = new AttributeImplementation<SimpleObject, Integer>("age", SimpleObject.class, int.class) {
         @Override
         public Integer readAttribute(SimpleObject object) {
             return object.getAge();
@@ -37,9 +37,9 @@ public abstract class SimpleObject__Metamodel {
         }
     };
 
-    private static final List<Attribute> ATTRIBUTES = List.of(name, age, friends);
+    private static final List<Attribute<SimpleObject, ?>> ATTRIBUTES = List.of(name, age, friends);
 
-    public static List<Attribute> attributes() {
+    public static List<Attribute<SimpleObject, ?>> attributes() {
         return ATTRIBUTES;
     }
 }

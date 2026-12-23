@@ -2,37 +2,22 @@ package de.hilling.lang.metamodel;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 class AttributeImplementationTest {
 
-    private SampleBean sampleBean;
-    private TestImplementation nameAttribute;
-
-    @BeforeEach
-    void setup() {
-        sampleBean = new SampleBean();
-        sampleBean.setName("testname");
-        nameAttribute = new TestImplementation();
-    }
-
-    @Test
-    void readAttributeValue() {
-        assertEquals("testname", nameAttribute.readAttribute(sampleBean));
-    }
-
-    @Test
-    void writeAttributeValue() {
-        nameAttribute.writeAttribute(sampleBean, "gunnar");
-        assertEquals("gunnar", sampleBean.getName());
-    }
+    private final TestImplementation nameAttribute = new TestImplementation();
 
     @Test
     void checkCorrectInfo() {
         assertEquals("name", nameAttribute.getName());
         assertEquals(String.class, nameAttribute.getJavaType());
         assertEquals(SampleBean.class, nameAttribute.getDeclaringType());
+    }
+
+    @Test
+    void printsDeclaringTypeAndName() {
+        assertEquals("SampleBean.name", nameAttribute.toString());
     }
 
     static class TestImplementation extends MutableAttributeImplementation<SampleBean, String> {

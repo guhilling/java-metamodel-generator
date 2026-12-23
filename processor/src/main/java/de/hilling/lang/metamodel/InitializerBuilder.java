@@ -44,16 +44,9 @@ class InitializerBuilder {
             MethodSpec.methodBuilder("writeAttribute").addAnnotation(Override.class).addModifiers(Modifier.PUBLIC)
                       .addParameter(classTypeName, BEAN_PARAMETER_NAME).addParameter(attributeTypeName, "value")
                       .addStatement("$N.$N($N)", BEAN_PARAMETER_NAME, setter.getSimpleName(), "value").build()));
-        return TypeSpec.anonymousClassBuilder("$S, $T.class, $T.class", attribute.name(), classTypeName, unparametrizedName(attributeTypeName))
+        return TypeSpec.anonymousClassBuilder("$S, $T.class, $T.class", attribute.name(), classTypeName,
+                                              TypeName.get(attribute.javaType()))
                        .addSuperinterface(superinterface).addMethods(methods).build();
-    }
-
-    private TypeName unparametrizedName(TypeName attributeTypeName) {
-        if(attributeTypeName instanceof ParameterizedTypeName parameterizedTypeName) {
-            return parameterizedTypeName.rawType();
-        } else {
-            return attributeTypeName;
-        }
     }
 
     private ParameterizedTypeName implementationTypeName() {
