@@ -144,6 +144,9 @@ The attributes are returned in the order in which the getters are declared in th
 * These are errors, reported at the method: a getter that returns `void` or declares a type variable, a getter
   or setter that is private, static or throws a checked exception, and a setter whose parameter type differs from
   the getter's return type (also `int` against `Integer`).
+* The type of a getter must be accessible for the metamodel, which is a class of its own in the same package. A private
+  nested type is an error, also as array component or type argument (`List<Hidden>`), and so is a protected nested type
+  from another package.
 * A generic class (with type parameters) is an error.
 * The metamodel of a nested class is named after its simple name (`Outer.Inner` gives `Inner__Metamodel`).
   Two such classes with the same name in one package are an error.
