@@ -137,7 +137,8 @@ The attributes are returned in the order in which the getters are declared in th
 * `@GenerateModel` is allowed on classes, abstract classes and interfaces.
   Enums, records and annotation types are errors, as are types that are private or nested in a private class.
 * A getter is a method named `get` plus a name that starts with an upper-case letter, without parameters.
-  `getName()` gives the attribute `name`. Methods like `getaway()` or `get()` are ordinary methods.
+  `getName()` gives the attribute `name`. Methods like `getaway()` are ordinary methods.
+  `get()` without parameters has no attribute name and is an error, so a `Supplier` cannot be annotated.
 * A setter is `set` plus the name, with one parameter. If its parameter type is the same as the getter's return type,
   the attribute is writable.
 * A setter without a getter is ignored with a warning. This includes `is` getters: `isActive()` is not a getter.
