@@ -50,6 +50,9 @@ class AttributeCollector {
             return Optional.empty();
         }
         List<ExecutableElement> methods = ElementFilter.methodsIn(type.getEnclosedElements());
+        methods.stream()
+               .filter(AttributeCollector::isGetterWithoutName)
+               .forEach(method -> error(method, "get() is a getter without an attribute name"));
         List<ExecutableElement> getters = methods.stream().filter(method -> isAccessor(method, "get", 0)).toList();
         List<ExecutableElement> setters = methods.stream().filter(method -> isAccessor(method, "set", 1)).toList();
 
@@ -78,6 +81,10 @@ class AttributeCollector {
         }
         return !type.getModifiers().contains(Modifier.STATIC)
                && type.getEnclosingElement() instanceof TypeElement outer && isGeneric(outer);
+    }
+
+    private static boolean isGetterWithoutName(ExecutableElement method) {
+        return method.getSimpleName().contentEquals("get") && method.getParameters().isEmpty();
     }
 
     /** JavaBeans names only: the prefix is followed by an upper-case letter. */
