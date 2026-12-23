@@ -44,7 +44,7 @@ jobs:
       uses: actions/setup-java@v6
       with:
         distribution: temurin
-        java-version: '17'
+        java-version: '25'
         cache: maven
     - name: Maven build with release profile
       run: mvn -B -Prelease -Dgpg.skip verify --file pom.xml
