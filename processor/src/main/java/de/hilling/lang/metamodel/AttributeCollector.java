@@ -103,6 +103,9 @@ class AttributeCollector {
         if (!getter.getTypeParameters().isEmpty()) {
             return error(getter, "a getter must not declare a type variable");
         }
+        if (!new TypeAccess(elements, elements.getPackageOf(getter)).visit(getter.getReturnType())) {
+            return error(getter, "the metamodel cannot access the type " + getter.getReturnType());
+        }
         return isCallable(getter);
     }
 
