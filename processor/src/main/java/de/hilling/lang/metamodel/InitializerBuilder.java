@@ -6,11 +6,11 @@ import java.util.List;
 import javax.lang.model.element.Modifier;
 import javax.lang.model.element.TypeElement;
 
-import com.squareup.javapoet.ClassName;
-import com.squareup.javapoet.MethodSpec;
-import com.squareup.javapoet.ParameterizedTypeName;
-import com.squareup.javapoet.TypeName;
-import com.squareup.javapoet.TypeSpec;
+import com.palantir.javapoet.ClassName;
+import com.palantir.javapoet.MethodSpec;
+import com.palantir.javapoet.ParameterizedTypeName;
+import com.palantir.javapoet.TypeName;
+import com.palantir.javapoet.TypeSpec;
 
 /**
  * Creates the initializers for the attributes.
@@ -50,7 +50,7 @@ class InitializerBuilder {
 
     private TypeName unparametrizedName(TypeName attributeTypeName) {
         if(attributeTypeName instanceof ParameterizedTypeName parameterizedTypeName) {
-            return parameterizedTypeName.rawType;
+            return parameterizedTypeName.rawType();
         } else {
             return attributeTypeName;
         }
