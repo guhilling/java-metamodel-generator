@@ -32,3 +32,21 @@ jobs:
     - name: JaCoCo Report JDK ${{ matrix.java }}
       if: matrix.java == '17'
       run: mvn -B jacoco:report --file pom.xml
+
+  release-rehearsal:
+    name: Release rehearsal (no signing, no deploy)
+    runs-on: ubuntu-latest
+
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v7
+      with:
+        fetch-depth: 0
+    - name: Set up JDK 17
+      uses: actions/setup-java@v6
+      with:
+        distribution: temurin
+        java-version: '17'
+        cache: maven
+    - name: Maven build with release profile
+      run: mvn -B -Prelease -Dgpg.skip verify --file pom.xml
