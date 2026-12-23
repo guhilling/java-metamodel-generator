@@ -7,7 +7,6 @@ import javax.lang.model.element.Modifier;
 import javax.lang.model.element.TypeElement;
 
 import com.squareup.javapoet.ClassName;
-import com.squareup.javapoet.CodeBlock;
 import com.squareup.javapoet.MethodSpec;
 import com.squareup.javapoet.ParameterizedTypeName;
 import com.squareup.javapoet.TypeName;
@@ -32,13 +31,8 @@ class InitializerBuilder {
         classTypeName = TypeName.get(beanType.asType());
     }
 
-    CodeBlock invoke() {
-        final CodeBlock.Builder builder = CodeBlock.builder();
-        builder.addStatement("$N = $L", attribute.name(), createAttributeImplementation());
-        return builder.build();
-    }
-
-    private TypeSpec createAttributeImplementation() {
+    /** @return anonymous implementation of the attribute. */
+    TypeSpec build() {
         final ParameterizedTypeName superinterface = implementationTypeName();
         final List<MethodSpec> methods = new ArrayList<>();
         methods.add(
