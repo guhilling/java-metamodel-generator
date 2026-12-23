@@ -3,7 +3,7 @@
     <parent>
         <groupId>de.hilling.lang.metamodel</groupId>
         <artifactId>metamodel-generator</artifactId>
-        <version>3.0.0-RC2</version>
+        <version>3.0.0-SNAPSHOT</version>
     </parent>
 
     <artifactId>api</artifactId>

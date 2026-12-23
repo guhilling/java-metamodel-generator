@@ -3,7 +3,7 @@
 
     <groupId>de.hilling.lang.metamodel</groupId>
     <artifactId>metamodel-generator</artifactId>
-    <version>3.0.0-RC2</version>
+    <version>3.0.0-SNAPSHOT</version>
     <packaging>pom</packaging>
     <url>https://github.com/guhilling/java-metamodel-generator</url>
     <inceptionYear>2018</inceptionYear>
@@ -21,7 +21,7 @@
         <connection>scm:git:https://github.com/guhilling/java-metamodel-generator.git</connection>
         <developerConnection>scm:git:https://github.com/guhilling/java-metamodel-generator.git</developerConnection>
         <url>https://github.com/guhilling/java-metamodel-generator.git</url>
-        <tag>metamodel-generator-3.0.0-RC2</tag>
+        <tag>HEAD</tag>
     </scm>
 
     <licenses>
