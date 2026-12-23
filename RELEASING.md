@@ -9,9 +9,9 @@ by the `central-publishing-maven-plugin`. Both are configured in the root `pom.x
 - JDK 17 or later and Maven 3.6 or later (enforced by the `release` profile).
 - A GPG key for signing; the `release` profile runs `maven-gpg-plugin` (`sign`) in the `verify` phase.
   The key must be usable non-interactively (agent or `-Dgpg.passphrase`).
-  The public key must be published on a key server (assumption: Central validates signatures against public key servers).
+  The public key must be published on a key server, because Central validates the signatures against public key servers.
 - A Central Portal user token in `~/.m2/settings.xml` under the server id `central`
-  (`publishingServerId` in the pom), and a verified namespace `de.hilling.lang.metamodel` on the Central Portal (assumption).
+  (`publishingServerId` in the pom), and a verified namespace `de.hilling.lang.metamodel` on the Central Portal.
 - The pull request CI job "Release rehearsal" is green: it runs `mvn -B -Prelease -Dgpg.skip verify`
   (release profile, no signing, no deploy).
 
@@ -41,13 +41,26 @@ mvn -B release:perform
 - If `release:prepare` fails or the release is abandoned, `mvn release:rollback` and `mvn release:clean`
   restore the working copy. A tag that has already been pushed must be removed by hand.
 
+### Release candidates
+
+A major version starts with a release candidate, for example `3.0.0-RC1`. `release:prepare` would suggest the final
+version, so pass the versions explicitly and stay on the same `-SNAPSHOT` version:
+
+```
+mvn -B release:prepare -DreleaseVersion=3.0.0-RC1 -DdevelopmentVersion=3.0.0-SNAPSHOT
+mvn -B release:perform
+```
+
+The next candidate is `3.0.0-RC2`, the final release `3.0.0`. A published version, candidates included, cannot be
+changed or removed on Maven Central.
+
 ## Check on Maven Central afterwards
 
-- The deployment in the [Central Portal](https://central.sonatype.com/publishing/deployments) is in state `PUBLISHED`
-  (assumption: the portal shows validation errors there if it is not).
+- The deployment in the [Central Portal](https://central.sonatype.com/publishing/deployments) is in state `PUBLISHED`.
+  If it is not, the portal shows the validation errors there.
 - `https://repo.maven.apache.org/maven2/de/hilling/lang/metamodel/` lists the new version for
   `metamodel-generator`, `api` and `processor`, and does not list `integration-tests` for it.
-  Search indexes (search.maven.org, badge in the README) may lag behind by some time (assumption).
+  Search indexes (search.maven.org, badge in the README) may lag behind by some time.
 - Each published version contains the jar, `-sources.jar`, `-javadoc.jar`, the `.pom` and the `.asc` signatures.
 - The git tag exists on GitHub and `master` carries the next `-SNAPSHOT` version.
 - A test project can resolve the new `api` and `processor` versions from Central.
